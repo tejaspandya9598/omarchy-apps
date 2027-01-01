@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "linuxtej.later",
+  "name": "Later",
+  "version": "1.0.0",
+  "author": "linuxtej",
+  "description": "Tasks to get to eventually",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Later",
+    "description": "Tasks to get to eventually",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

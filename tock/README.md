@@ -1,0 +1,34 @@
+# Tock
+
+![Tock counting down from 50 minutes](docs/screenshot.png)
+
+A countdown timer and stopwatch with split-flap digits on a dark screen. It opens full screen on the laptop's built-in display, so it can sit beside an external monitor while you work.
+
+Type a duration and press Space to count down; it stops at `00:00:00` and does nothing else. Press Space at `00:00:00` to count up instead. While it is counting, the screensaver and lock wait; when it is paused or stopped, they work as usual.
+
+Above the timer sits a to-do list. Press `T` to add a task, then tick tasks off from the keyboard or with a click. The list is saved in `~/.local/share/tock/tasks.json` (or wherever `TOCK_TASKS` points). A ticked task stays for the rest of the session and is gone the next time Tock opens.
+
+## Keys
+
+| Key | Action |
+|-----|--------|
+| `0`–`9` | Type the time, filling from the right (`5 0 0 0` is 50 minutes) |
+| Up / Down | Add or remove 5 minutes |
+| Backspace | Remove the last digit |
+| Space | Start or pause; from zero, count up |
+| `R` | Reset to zero |
+| `T` | Add a task; Enter saves it, Escape cancels |
+| Tab | Move into or out of the task list |
+| Arrows | In the list: move between tasks |
+| Space, Enter | In the list: tick or untick |
+| `E` | In the list: rename the task |
+| Delete | In the list: remove the task |
+| `?` | Show or hide the shortcuts |
+| `Q`, Escape | Quit (in the list, Escape goes back to the timer) |
+
+## Build
+
+```bash
+bin/test
+cmake --install build --prefix ~/.local
+```

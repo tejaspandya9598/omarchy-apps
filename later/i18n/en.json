@@ -1,0 +1,8 @@
+{
+  "title": "Later",
+  "add": "Add a task…",
+  "note": "Add a note…",
+  "done": "Done (%1)",
+  "unreadable": "Can't read %1, so nothing will be changed. Fix or move the file, then open this again.",
+  "unsaved": "Couldn't save to %1, so your last change wasn't made."
+}

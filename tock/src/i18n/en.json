@@ -1,0 +1,18 @@
+{
+  "Add a task": "Add a task",
+  "Add or remove 5 minutes": "Add or remove 5 minutes",
+  "Can't read %1, so changes to the list aren't saved": "Can't read %1, so changes to the list aren't saved",
+  "Can't save the list to %1": "Can't save the list to %1",
+  "In the list: move between tasks": "In the list: move between tasks",
+  "In the list: remove the task": "In the list: remove the task",
+  "In the list: rename the task": "In the list: rename the task",
+  "In the list: tick or untick": "In the list: tick or untick",
+  "Move into or out of the task list": "Move into or out of the task list",
+  "New task": "New task",
+  "Quit": "Quit",
+  "Remove the last digit": "Remove the last digit",
+  "Reset to zero": "Reset to zero",
+  "Show or hide the shortcuts": "Show or hide the shortcuts",
+  "Start or pause; from zero, count up": "Start or pause; from zero, count up",
+  "Type the time, filling from the right": "Type the time, filling from the right"
+}

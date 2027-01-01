@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tock
+Comment=Countdown timer and stopwatch
+Exec=tock
+Icon=tock
+Terminal=false
+Categories=Utility;
+StartupWMClass=tock

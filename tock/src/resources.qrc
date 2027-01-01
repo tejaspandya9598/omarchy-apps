@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="FlipDigit.qml">FlipDigit.qml</file>
+        <file alias="TaskGrid.qml">TaskGrid.qml</file>
+        <file alias="tock.svg">../share/tock.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+    </qresource>
+</RCC>
