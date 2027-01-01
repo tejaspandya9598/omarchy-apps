@@ -66,3 +66,7 @@ Each app's own README has its keys and where it saves its data. Uninstalling eit
 ## Tests
 
 Run `bin/test` in `tock` or `later`. Later's tests also need `nodejs`.
+
+## License
+
+Each app is under the MIT license in its folder.

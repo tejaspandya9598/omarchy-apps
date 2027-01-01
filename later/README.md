@@ -50,3 +50,7 @@ The shell doesn't notice edits through the link, so run `omarchy-shell shell rel
 ## Tests
 
 `bin/test` needs node and an installed Omarchy. `tests/panel.test.js` runs the real panel in an invisible window, with `tests/harness/KeyboardPanel.qml` standing in for the shell's popup, which needs a compositor.
+
+## License
+
+[MIT](LICENSE)
