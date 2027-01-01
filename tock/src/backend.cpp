@@ -39,6 +39,10 @@ qint64 Backend::elapsedMs() const {
     return m_accumulatedMs + (m_state == Running ? now() - m_startedAt : 0);
 }
 
+qint64 Backend::valueMs() const {
+    return m_countingUp ? elapsedMs() : std::max<qint64>(m_totalMs - elapsedMs(), 0);
+}
+
 // What the typed digits mean as a duration. Minutes or seconds over 59 carry
 // over (00:00:90 is a minute and a half), capped at the largest display.
 int Backend::entrySeconds() const {
@@ -130,6 +134,7 @@ void Backend::tick() {
             m_entry.clear();
             m_shownSeconds = 0;
             setState(Stopped);
+            emit finished();
             emit changed();
             return;
         }
@@ -143,9 +148,20 @@ void Backend::setState(State state) {
     m_state = state;
     if (state != Running)
         m_timer.stop();
-    // Keep the screen awake only while time is moving.
+    updateInhibitor();
+}
+
+void Backend::setKeepsAwake(bool on) {
+    if (on == m_keepsAwake)
+        return;
+    m_keepsAwake = on;
+    updateInhibitor();
+}
+
+// Keep the screen awake only while time is moving, and can be seen to.
+void Backend::updateInhibitor() {
     if (m_inhibitor)
-        m_inhibitor->setInhibited(state == Running);
+        m_inhibitor->setInhibited(m_state == Running && m_keepsAwake);
 }
 
 // Wake exactly when the shown second next changes, rather than on a fixed

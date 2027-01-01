@@ -3,6 +3,7 @@
   "Add or remove 5 minutes": "Add or remove 5 minutes",
   "Can't read %1, so changes to the list aren't saved": "Can't read %1, so changes to the list aren't saved",
   "Can't save the list to %1": "Can't save the list to %1",
+  "Hide; a running timer carries on": "Hide; a running timer carries on",
   "In the list: move between tasks": "In the list: move between tasks",
   "In the list: remove the task": "In the list: remove the task",
   "In the list: rename the task": "In the list: rename the task",
@@ -14,5 +15,6 @@
   "Reset to zero": "Reset to zero",
   "Show or hide the shortcuts": "Show or hide the shortcuts",
   "Start or pause; from zero, count up": "Start or pause; from zero, count up",
+  "Time's up": "Time's up",
   "Type the time, filling from the right": "Type the time, filling from the right"
 }

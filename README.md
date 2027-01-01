@@ -4,7 +4,7 @@ Small, keyboard-first apps for [Omarchy](https://omarchy.org), the Arch Linux de
 
 | Folder | What it is | Opens with |
 |--------|------------|------------|
-| [`tock`](tock) | A full-screen countdown timer and stopwatch with split-flap digits, and a to-do list for the session | The app launcher |
+| [`tock`](tock) | A countdown timer and stopwatch with split-flap digits, and a to-do list for the session. Full screen, or dropped down over your work with the time in the bar while it's hidden | The app launcher, or Super + D |
 | [`later`](later) | A to-do list in the bar, with short notes, for tasks to get to eventually | Super + Z |
 
 ## Which systems
@@ -19,7 +19,7 @@ Small, keyboard-first apps for [Omarchy](https://omarchy.org), the Arch Linux de
 
 ## Install
 
-Get the code and keep it somewhere permanent, because Later runs from this folder:
+Get the code and keep it somewhere permanent, because Later and Tock's bar widget run from this folder:
 
 ```bash
 git clone https://github.com/tejaspandya9598/omarchy-apps.git
@@ -35,9 +35,12 @@ bin/build
 cmake --install build --prefix ~/.local
 ```
 
-It's then in the app launcher as Tock. To uninstall it:
+It's then in the app launcher as Tock. For the Super + D drop-down and the time in the bar, follow [Drop-down](tock/README.md#drop-down) in its README.
+
+To uninstall it, delete the lines you added to `~/.config/hypr`, then:
 
 ```bash
+omarchy plugin remove linuxtej.tock
 rm ~/.local/bin/tock ~/.local/share/applications/tock.desktop ~/.local/share/icons/hicolor/scalable/apps/tock.svg
 rm -r ~/.local/share/licenses/tock
 ```

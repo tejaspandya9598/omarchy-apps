@@ -1,6 +1,7 @@
 #include <QDBusConnection>
 #include <QDir>
 #include <QFile>
+#include <QJSEngine>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocalServer>
@@ -16,6 +17,7 @@
 
 #include "backend.h"
 #include "idleinhibitor.h"
+#include "session.h"
 #include "tasklist.h"
 #include "theme.h"
 #include "translator.h"
@@ -242,6 +244,30 @@ QString startFakeService(FakeScreenSaver *fake, const QString &connectionName, c
         return {};
     return connectionName;
 }
+
+// A backend and its session on clocks the test moves by hand, in a directory
+// of its own.
+struct Hosted {
+    QTemporaryDir dir;
+    FakeInhibitor inhibitor;
+    qint64 now = 0;
+    qint64 wall = 1'000'000;
+    Backend backend{nullptr, [this] { return now; }, &inhibitor};
+    Session session{backend, dir.path(), [this] { return wall; }};
+
+    void pass(qint64 ms) {
+        now += ms;
+        wall += ms;
+        backend.tick();
+    }
+    void start(int minutes) {
+        if (minutes)
+            backend.adjustMinutes(minutes);
+        backend.toggle();
+    }
+    QJsonObject status() const { return QJsonDocument::fromJson(read(dir.filePath("tock.json"))).object(); }
+    bool hasStatus() const { return QFile::exists(dir.filePath("tock.json")); }
+};
 
 class TockTests : public QObject {
     Q_OBJECT
@@ -715,6 +741,8 @@ private slots:
         Theme theme(dir.path());
         Backend backend;
         TaskList tasks(dir.filePath("tasks.json"));
+        Session session(backend, dir.path());
+        session.handle("full");
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -726,6 +754,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("tasks", &tasks);
+        engine.rootContext()->setContextProperty("session", &session);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -767,6 +796,8 @@ private slots:
         Theme theme(dir.path());
         Backend backend;
         TaskList tasks(dir.filePath("tasks.json"));
+        Session session(backend, dir.path());
+        session.handle("full");
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -778,6 +809,7 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("tasks", &tasks);
+        engine.rootContext()->setContextProperty("session", &session);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -858,13 +890,232 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
-    void windowLoadsWithoutBuiltInScreen() {
-        // Offscreen has no eDP screen, like a closed lid: still full screen.
+    void dropCommandShowsAndHides() {
+        Hosted tock;
+        tock.start(5);
+        tock.session.handle("drop");
+        QVERIFY(tock.session.shown() && tock.session.dropDown());
+        tock.session.handle("drop");
+        QVERIFY(!tock.session.shown());
+        QCOMPARE(tock.backend.state(), Backend::Running);
+        // The launcher goes full screen from either, and the hotkey hides that too.
+        tock.session.handle("full");
+        QVERIFY(tock.session.shown() && !tock.session.dropDown());
+        tock.session.handle("drop");
+        QVERIFY(!tock.session.shown());
+        tock.session.handle("nonsense");
+        QVERIFY(!tock.session.shown());
+    }
+
+    void openCommandNeverHides() {
+        // What the notification runs: Tock may have been opened since.
+        Hosted tock;
+        tock.session.handle("open");
+        QVERIFY(tock.session.dropDown());
+        tock.session.handle("open");
+        QVERIFY(tock.session.dropDown());
+        tock.session.handle("full");
+        tock.session.handle("open");
+        QVERIFY(tock.session.shown() && !tock.session.dropDown());
+    }
+
+    void launcherBringsAFullScreenTockHere() {
+        // It can be on another workspace; showing it again brings it to this one.
+        Hosted tock;
+        tock.session.handle("full");
+        QSignalSpy shown(&tock.session, &Session::viewChanged);
+        tock.session.handle("full");
+        QCOMPARE(shown.count(), 1);
+    }
+
+    void hidingWithNothingGoingOnQuits() {
+        Hosted tock;
+        QSignalSpy quits(&tock.session, &Session::quitRequested);
+        tock.session.handle("drop");
+        tock.session.hide();
+        QCOMPARE(quits.count(), 1);
+    }
+
+    void hidingKeepsWhatWouldBeLost() {
+        Hosted tock;
+        QSignalSpy quits(&tock.session, &Session::quitRequested);
+        tock.session.handle("drop");
+        tock.session.setProperty("typing", true);
+        tock.session.hide();
+        QVERIFY(!tock.session.shown());
+        tock.session.handle("drop");
+        tock.session.setProperty("typing", false);
+        tock.backend.typeDigit(5); // typed, not started
+        tock.session.hide();
+        QVERIFY(!tock.session.shown());
+        QVERIFY(!tock.hasStatus());
+        QCOMPARE(quits.count(), 0);
+    }
+
+    void barIsToldTheTimeOnlyWhileHidden() {
+        Hosted tock;
+        tock.session.handle("drop");
+        tock.start(5);
+        tock.pass(1500);
+        QVERIFY(!tock.hasStatus());
+        tock.session.hide();
+        QCOMPARE(tock.status(), QJsonObject({{"pid", QCoreApplication::applicationPid()}, {"state", "running"},
+                                             {"countingUp", false}, {"zeroAt", 1'000'000 + 300'000}}));
+        tock.session.handle("drop");
+        QVERIFY(!tock.hasStatus());
+    }
+
+    void barIsToldAboutPausingAndCountingUp() {
+        Hosted tock;
+        tock.start(0);
+        tock.session.handle("drop");
+        tock.session.hide();
+        tock.pass(61'250);
+        QCOMPARE(tock.status().value("countingUp").toBool(), true);
+        QCOMPARE(tock.status().value("zeroAt").toInteger(), 1'000'000);
+        tock.backend.toggle();
+        QCOMPARE(tock.status(), QJsonObject({{"pid", QCoreApplication::applicationPid()}, {"state", "paused"},
+                                             {"countingUp", true}, {"ms", 61'250}}));
+        tock.backend.reset();
+        QVERIFY(!tock.hasStatus());
+    }
+
+    void barFollowsAfterSuspend() {
+        // The timer's clock stands still in suspend and the wall clock doesn't.
+        Hosted tock;
+        tock.start(5);
+        tock.session.handle("drop");
+        tock.session.hide();
+        tock.wall += 3'600'000;
+        tock.pass(1000);
+        QCOMPARE(tock.status().value("zeroAt").toInteger(), 1'000'000 + 3'600'000 + 300'000);
+    }
+
+    void barFileIsNotRewrittenEverySecond() {
+        Hosted tock;
+        tock.start(5);
+        tock.session.handle("drop");
+        tock.session.hide();
+        QVERIFY(QFile::remove(tock.dir.filePath("tock.json")));
+        for (int i = 0; i < 5; ++i)
+            tock.pass(1003);
+        QVERIFY(!tock.hasStatus());
+    }
+
+    void countdownEndingWhileHiddenIsAnnounced() {
+        Hosted tock;
+        QSignalSpy announced(&tock.session, &Session::finishedWhileHidden);
+        tock.start(5);
+        tock.session.handle("drop");
+        tock.session.hide();
+        tock.pass(300'000);
+        QCOMPARE(announced.count(), 1);
+        QCOMPARE(tock.status().value("state").toString(), QString("finished"));
+        // Opening it is seeing it.
+        tock.session.handle("drop");
+        QVERIFY(!tock.hasStatus());
+    }
+
+    void countdownEndingOnScreenIsSilent() {
+        Hosted tock;
+        QSignalSpy announced(&tock.session, &Session::finishedWhileHidden);
+        tock.session.handle("drop");
+        tock.start(5);
+        tock.pass(300'000);
+        QCOMPARE(announced.count(), 0);
+    }
+
+    void screenStaysAwakeOnlyWhileShown() {
+        Hosted tock;
+        tock.session.handle("drop");
+        tock.start(5);
+        QCOMPARE(tock.inhibitor.last(), QString("on"));
+        tock.session.hide();
+        QCOMPARE(tock.inhibitor.last(), QString("off"));
+        tock.backend.toggle();
+        tock.backend.toggle();
+        QCOMPARE(tock.inhibitor.last(), QString("off"));
+        tock.session.handle("drop");
+        QCOMPARE(tock.inhibitor.last(), QString("on"));
+    }
+
+    void barFileGoesWithTock() {
+        QTemporaryDir dir;
+        {
+            Backend backend;
+            Session session(backend, dir.path());
+            backend.toggle();
+            session.handle("drop");
+            session.hide();
+            QVERIFY(QFile::exists(dir.filePath("tock.json")));
+        }
+        QVERIFY(!QFile::exists(dir.filePath("tock.json")));
+    }
+
+    void secondTockHandsOverItsCommand() {
+        Hosted tock;
+        QVERIFY(!Session::send(tock.dir.path(), "drop"));
+        QVERIFY(tock.session.listen());
+        QVERIFY(Session::send(tock.dir.path(), "drop"));
+        QTRY_VERIFY(tock.session.dropDown());
+        // A second one can't take the first one's place.
+        Backend backend;
+        Session second(backend, tock.dir.path());
+        QVERIFY(!second.listen());
+        QVERIFY(Session::send(tock.dir.path(), "full"));
+        QTRY_VERIFY(tock.session.shown() && !tock.session.dropDown());
+    }
+
+    void socketLeftByACrashIsTakenOver() {
+        Hosted tock;
+        QVERIFY(write(tock.dir.filePath("tock.sock"), ""));
+        QVERIFY(tock.session.listen());
+        QVERIFY(Session::send(tock.dir.path(), "drop"));
+        QTRY_VERIFY(tock.session.dropDown());
+    }
+
+    void barFileLeftByACrashIsCleared() {
+        Hosted tock;
+        QVERIFY(write(tock.dir.filePath("tock.json"), R"({"pid":1,"state":"finished"})"));
+        QVERIFY(tock.session.listen());
+        QVERIFY(!tock.hasStatus());
+    }
+
+    void barReadsTheTimeAsTockShowsIt() {
+        const QString path = QFINDTESTDATA("../bar/Status.js");
+        QVERIFY(!path.isEmpty());
+        QJSEngine js;
+        js.evaluate(QString::fromUtf8(read(path)).remove(".pragma library"));
+        const auto eval = [&](const QString &code) {
+            const QJSValue value = js.evaluate(code);
+            return value.isError() ? "error: " + value.toString() : value.toString();
+        };
+        const QString down = R"(parse('{"pid":7,"state":"running","countingUp":false,"zeroAt":100000}'))";
+        // Part of a second left still counts as one, as on the cards.
+        QCOMPARE(eval("label(" + down + ", 500)"), QString("1:40"));
+        QCOMPARE(eval("label(" + down + ", 1000)"), QString("1:39"));
+        QCOMPARE(eval("label(" + down + ", 999999)"), QString("0:00"));
+        QCOMPARE(eval("untilNext(" + down + ", 500)"), QString("500"));
+        const QString up = R"(parse('{"pid":7,"state":"running","countingUp":true,"zeroAt":1000}'))";
+        QCOMPARE(eval("label(" + up + ", 3601999)"), QString("1:00:00"));
+        QCOMPARE(eval("label(" + up + ", 62000)"), QString("1:01"));
+        QCOMPARE(eval("untilNext(" + up + ", 1999)"), QString("1"));
+        const QString paused = R"(parse('{"pid":7,"state":"paused","countingUp":false,"ms":59001}'))";
+        QCOMPARE(eval("label(" + paused + ", 5)"), QString("1:00"));
+        QCOMPARE(eval(R"(label(parse('{"pid":7,"state":"finished"}'), 5))"), QString("0:00"));
+        for (const char *bad : {"", "{", "null", "[]", "{}", R"({"pid":7,"state":"running"})", R"({"pid":"x","state":"finished"})"})
+            QCOMPARE(eval(QString("String(parse('%1'))").arg(bad)), QString("null"));
+        QCOMPARE(eval("label(null, 0)"), QString(""));
+    }
+
+    void escapeHidesTheWindowAndTheTimerCarriesOn() {
         QTemporaryDir dir;
         Translator translator(dir.path() + "/language");
         Theme theme(dir.path());
         Backend backend;
         TaskList tasks(dir.filePath("tasks.json"));
+        Session session(backend, dir.path());
+        session.handle("drop");
 
         QQmlApplicationEngine engine;
         QStringList warnings;
@@ -876,6 +1127,68 @@ private slots:
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
         engine.rootContext()->setContextProperty("tasks", &tasks);
+        engine.rootContext()->setContextProperty("session", &session);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        const auto focus = [&] {
+            window->requestActivate();
+            return QTest::qWaitForWindowActive(window);
+        };
+        QTRY_COMPARE(window->visibility(), QWindow::Windowed);
+        // The title is what the window rule goes by.
+        QCOMPARE(window->title(), QString("Tock drop-down"));
+
+        QVERIFY(focus());
+        QTest::keyClick(window, Qt::Key_Space);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!window->isVisible());
+        QCOMPARE(backend.state(), Backend::Running);
+
+        session.handle("full");
+        QTRY_COMPARE(window->visibility(), QWindow::FullScreen);
+        QCOMPARE(window->title(), QString("Tock"));
+        session.handle("drop");
+        QTRY_VERIFY(!window->isVisible());
+
+        // A task half-typed is still there the next time.
+        session.handle("drop");
+        QTRY_VERIFY(window->isVisible());
+        QVERIFY(focus());
+        QTest::keyClick(window, Qt::Key_T);
+        typeText(window, "Half");
+        session.handle("drop");
+        QTRY_VERIFY(!window->isVisible());
+        session.handle("drop");
+        QTRY_VERIFY(window->isVisible());
+        QVERIFY(focus());
+        typeText(window, " done");
+        QTest::keyClick(window, Qt::Key_Return);
+        QCOMPARE(texts(tasks), QStringList({"Half done"}));
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+    }
+
+    void windowLoadsWithoutBuiltInScreen() {
+        // Offscreen has no eDP screen, like a closed lid: still full screen.
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        Theme theme(dir.path());
+        Backend backend;
+        TaskList tasks(dir.filePath("tasks.json"));
+        Session session(backend, dir.path());
+        session.handle("full");
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.rootContext()->setContextProperty("tasks", &tasks);
+        engine.rootContext()->setContextProperty("session", &session);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

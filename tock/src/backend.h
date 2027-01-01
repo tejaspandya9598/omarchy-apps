@@ -34,6 +34,11 @@ public:
     State state() const { return m_state; }
     bool countingUp() const { return m_countingUp; }
     bool paused() const { return m_state == Paused; }
+    // The time left, or counted so far, to the millisecond.
+    qint64 valueMs() const;
+
+    // Whether counting keeps the screen awake; off while the window is hidden.
+    void setKeepsAwake(bool on);
 
     Q_INVOKABLE void typeDigit(int digit);
     Q_INVOKABLE void backspace();
@@ -46,6 +51,7 @@ public slots:
 
 signals:
     void changed();
+    void finished(); // a countdown reached zero by itself
 
 private:
     static constexpr int MaxSeconds = 99 * 3600 + 59 * 60 + 59;
@@ -55,11 +61,13 @@ private:
     int entrySeconds() const;
     void setState(State state);
     void scheduleTick();
+    void updateInhibitor();
 
     Clock m_clock;
     QElapsedTimer m_monotonic;
     QTimer m_timer;
     IdleInhibitor *m_inhibitor = nullptr;
+    bool m_keepsAwake = true;
 
     QString m_entry;          // typed digits while stopped, at most six
     State m_state = Stopped;

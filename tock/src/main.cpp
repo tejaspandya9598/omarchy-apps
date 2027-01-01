@@ -1,7 +1,10 @@
-// tock — one line on what it does.
+// tock — a countdown timer and stopwatch. `tock` opens it full screen and
+// `tock --drop` shows or hides it as a drop-down (`--open` only shows it). Each
+// talks to the Tock that's already running, if there is one.
 
 #include <QGuiApplication>
 #include <QIcon>
+#include <QProcess>
 #include <QKeySequence>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -12,11 +15,19 @@
 
 #include "backend.h"
 #include "idleinhibitor.h"
+#include "session.h"
 #include "tasklist.h"
 #include "theme.h"
 #include "translator.h"
 
 int main(int argc, char *argv[]) {
+    const QByteArray option = argc > 1 ? argv[1] : "";
+    const QByteArray command = option == "--drop" ? "drop" : option == "--open" ? "open" : "full";
+    // A run that only takes a screenshot stays out of the real one's way.
+    const bool alone = qEnvironmentVariableIsSet("OMARCHY_LOOK_SCREENSHOT");
+    if (!alone && Session::send(Session::defaultDirectory(), command))
+        return 0;
+
     QGuiApplication app(argc, argv);
     app.setApplicationName("tock");
     app.setApplicationVersion("0.1.0");
@@ -40,12 +51,26 @@ int main(int argc, char *argv[]) {
     Backend backend(nullptr, {}, &inhibitor);
     TaskList tasks(TaskList::defaultPath());
 
+    Session session(backend, Session::defaultDirectory());
+    // Another Tock can have started since the check above.
+    if (!alone && !session.listen() && Session::send(Session::defaultDirectory(), command))
+        return 0;
+    session.handle(command);
+    // Hiding the window leaves the timer running; quitting is its own step.
+    app.setQuitOnLastWindowClosed(false);
+    QObject::connect(&session, &Session::quitRequested, &app, &QCoreApplication::quit);
+    QObject::connect(&session, &Session::finishedWhileHidden, &app, [] {
+        QProcess::startDetached("omarchy-notification-send",
+                                {"--app-name", "Tock", "-i", "tock", Session::tr("Time's up"), "--exec", "tock", "--open"});
+    });
+
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
     engine.rootContext()->setContextProperty("translator", &translator);
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("tasks", &tasks);
+    engine.rootContext()->setContextProperty("session", &session);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

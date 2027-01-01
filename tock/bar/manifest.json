@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "linuxtej.tock",
+  "name": "Tock",
+  "version": "1.0.0",
+  "author": "linuxtej",
+  "description": "Tock's time while its window is hidden",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Tock",
+    "description": "Tock's time while its window is hidden",
+    "category": "Time",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

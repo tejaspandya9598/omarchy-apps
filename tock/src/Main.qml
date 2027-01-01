@@ -7,9 +7,8 @@ ApplicationWindow {
     id: win
     width: 960
     height: 680
-    // Hidden until Component.onCompleted has put it on its screen and made it
-    // full screen, which shows it.
-    title: "Tock"
+    // The window rule in Hyprland's config finds the drop-down by this title.
+    title: session.dropDown ? "Tock drop-down" : "Tock"
     // Always dark, whatever the theme: only the accent follows it.
     color: "#0b0b0c"
 
@@ -18,9 +17,28 @@ ApplicationWindow {
     Material.background: "#0b0b0c"
     Material.foreground: "#ececec"
 
-    // Full screen on the laptop's built-in display when there is one, so it
-    // sits beside an external monitor; otherwise wherever it opens.
-    Component.onCompleted: {
+    Component.onCompleted: applyView()
+    onClosing: Qt.quit()
+
+    Connections {
+        target: session
+        function onViewChanged() { win.applyView() }
+    }
+    Binding { target: session; property: "typing"; value: win.typing }
+
+    // Dropped down, Hyprland places the window. Full screen, it goes on the
+    // laptop's built-in display when there is one, so it sits beside an
+    // external monitor; otherwise wherever it opens. Hiding it in between makes
+    // it a new window to Hyprland, which applies its rules only to those.
+    function applyView() {
+        win.visibility = Window.Hidden
+        if (!session.shown)
+            return
+        if (session.dropDown) {
+            win.visibility = Window.Windowed
+            win.requestActivate()
+            return
+        }
         const screens = Qt.application.screens
         for (let i = 0; i < screens.length; ++i) {
             if (screens[i].name.startsWith("eDP")) {
@@ -55,8 +73,8 @@ ApplicationWindow {
     Shortcut { sequence: "R"; enabled: win.timerKeys; onActivated: backend.reset() }
     Shortcut { sequence: "?"; enabled: !help.opened && !win.typing; onActivated: help.open() }
     Shortcut { sequence: "Q"; enabled: !win.typing; onActivated: Qt.quit() }
-    // Escape closes the shortcuts first, and quits only when they're closed.
-    Shortcut { sequence: "Escape"; enabled: win.timerKeys && !help.visible; onActivated: Qt.quit() }
+    // Escape closes the shortcuts first, and hides Tock only when they're closed.
+    Shortcut { sequence: "Escape"; enabled: win.timerKeys && !help.visible; onActivated: session.hide() }
 
     // The task list. While a task is being typed, none of these or the
     // timer's keys are on, so every key goes into the text; the text box
@@ -185,6 +203,7 @@ ApplicationWindow {
                     { keys: "E", action: qsTr("In the list: rename the task") },
                     { keys: "Delete", action: qsTr("In the list: remove the task") },
                     { keys: "?", action: qsTr("Show or hide the shortcuts") },
+                    { keys: "Esc", action: qsTr("Hide; a running timer carries on") },
                     { keys: "Q", action: qsTr("Quit") }
                 ]
                 delegate: RowLayout {
