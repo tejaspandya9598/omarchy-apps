@@ -37,9 +37,6 @@ public:
     // The time left, or counted so far, to the millisecond.
     qint64 valueMs() const;
 
-    // Whether counting keeps the screen awake; off while the window is hidden.
-    void setKeepsAwake(bool on);
-
     Q_INVOKABLE void typeDigit(int digit);
     Q_INVOKABLE void backspace();
     Q_INVOKABLE void adjustMinutes(int delta);
@@ -61,13 +58,11 @@ private:
     int entrySeconds() const;
     void setState(State state);
     void scheduleTick();
-    void updateInhibitor();
 
     Clock m_clock;
     QElapsedTimer m_monotonic;
     QTimer m_timer;
     IdleInhibitor *m_inhibitor = nullptr;
-    bool m_keepsAwake = true;
 
     QString m_entry;          // typed digits while stopped, at most six
     State m_state = Stopped;

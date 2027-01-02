@@ -148,20 +148,9 @@ void Backend::setState(State state) {
     m_state = state;
     if (state != Running)
         m_timer.stop();
-    updateInhibitor();
-}
-
-void Backend::setKeepsAwake(bool on) {
-    if (on == m_keepsAwake)
-        return;
-    m_keepsAwake = on;
-    updateInhibitor();
-}
-
-// Keep the screen awake only while time is moving, and can be seen to.
-void Backend::updateInhibitor() {
+    // Keep the screen awake only while time is moving.
     if (m_inhibitor)
-        m_inhibitor->setInhibited(m_state == Running && m_keepsAwake);
+        m_inhibitor->setInhibited(state == Running);
 }
 
 // Wake exactly when the shown second next changes, rather than on a fixed

@@ -20,7 +20,6 @@ QString statusPath(const QString &directory) { return directory + "/tock.json"; 
 
 Session::Session(Backend &backend, const QString &directory, Clock wallClock, QObject *parent)
     : QObject(parent), m_backend(backend), m_directory(directory), m_wallClock(std::move(wallClock)) {
-    m_backend.setKeepsAwake(false);
     connect(&m_backend, &Backend::changed, this, &Session::updateStatus);
     connect(&m_backend, &Backend::finished, this, [this] {
         if (shown())
@@ -105,7 +104,6 @@ void Session::setView(View view) {
         return;
     m_view = view;
     m_finished = false;
-    m_backend.setKeepsAwake(shown());
     updateStatus();
     emit viewChanged();
 }

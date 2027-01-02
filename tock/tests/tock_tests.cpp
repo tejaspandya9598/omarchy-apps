@@ -1025,18 +1025,18 @@ private slots:
         QCOMPARE(announced.count(), 0);
     }
 
-    void screenStaysAwakeOnlyWhileShown() {
+    void screenStaysAwakeWhileCountingHidden() {
         Hosted tock;
         tock.session.handle("drop");
         tock.start(5);
-        QCOMPARE(tock.inhibitor.last(), QString("on"));
         tock.session.hide();
-        QCOMPARE(tock.inhibitor.last(), QString("off"));
-        tock.backend.toggle();
-        tock.backend.toggle();
-        QCOMPARE(tock.inhibitor.last(), QString("off"));
-        tock.session.handle("drop");
         QCOMPARE(tock.inhibitor.last(), QString("on"));
+        tock.backend.toggle();
+        QCOMPARE(tock.inhibitor.last(), QString("off"));
+        tock.backend.toggle();
+        QCOMPARE(tock.inhibitor.last(), QString("on"));
+        tock.pass(300'000);
+        QCOMPARE(tock.inhibitor.last(), QString("off"));
     }
 
     void barFileGoesWithTock() {

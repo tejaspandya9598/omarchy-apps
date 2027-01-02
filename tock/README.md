@@ -4,7 +4,7 @@
 
 A countdown timer and stopwatch with split-flap digits on a dark screen. It opens full screen on the laptop's built-in display, so it can sit beside an external monitor while you work.
 
-Type a duration and press Space to count down; it stops at `00:00:00` and does nothing else. Press Space at `00:00:00` to count up instead. While it is counting on screen, the screensaver and lock wait; when it is paused or stopped, they work as usual.
+Type a duration and press Space to count down; it stops at `00:00:00` and does nothing else. Press Space at `00:00:00` to count up instead. While it is counting, hidden or not, the screensaver and lock wait; when it is paused or stopped, they work as usual.
 
 It can also drop down over whatever you're doing, on a hotkey (see [Drop-down](#drop-down)). Hide it and the timer carries on, with the time in the bar. A countdown that ends while Tock is hidden sends a notification.
 
